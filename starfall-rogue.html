@@ -1315,7 +1315,7 @@ function wingHUD(p){
  const held=full?supportHold(p):'',ready=full&&!held;
  const status=active?'支援生效中':held?held+'，同步保留':ready?'已就绪，按 E 或点击支援':'同步充能中';
  if(p.supportStatus!==status){assist.setAttribute('aria-label',a.skill+'，'+status);p.supportStatus=status}
- c.save();c.translate(0,703);c.fillStyle='#061127f7';c.fillRect(0,0,327,57);
+ c.save();c.translate(0,703);c.fillStyle='#0a1c33f7';c.fillRect(0,0,327,57);
  if(face){
   if(p.painted){c.save();c.filter=tint(p.pilot)}
   c.drawImage(face,...faceFrames[p.pilot],2,1,58,55);
@@ -1354,6 +1354,36 @@ function drawOrbs(p){
  }
  c.restore();
 }
+function emberBackdrop(){
+ const t=time;
+ c.save();
+ c.globalCompositeOperation='lighter';
+ const glow=(x,y,r,col,a)=>{const g=c.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,col);g.addColorStop(1,'#00000000');c.globalAlpha=a;c.fillStyle=g;c.beginPath();c.arc(x,y,r,0,tau);c.fill()};
+ glow(308+Math.sin(t*.05)*12,150+Math.cos(t*.04)*10,186,'#1d3a6b',.5);
+ glow(84+Math.sin(t*.07)*14,486+Math.cos(t*.05)*12,162,'#2c2f5e',.42);
+ glow(426+Math.cos(t*.06)*12,548+Math.sin(t*.05)*10,166,'#0f3358',.44);
+ glow(246+Math.sin(t*.03)*10,282,118,'#5e4426',.3);
+ glow(150+Math.cos(t*.04)*8,614,98,'#17506f',.3);
+ c.globalAlpha=1;c.globalCompositeOperation='source-over';
+ const px=392,py=204,pr=72;
+ const pg=c.createRadialGradient(px-28,py-30,4,px,py,pr);
+ pg.addColorStop(0,'#35699f');pg.addColorStop(.5,'#15375b');pg.addColorStop(1,'#05121f');
+ c.fillStyle=pg;c.beginPath();c.arc(px,py,pr,0,tau);c.fill();
+ c.globalCompositeOperation='lighter';
+ const rim=c.createRadialGradient(px+26,py-26,pr*.45,px,py,pr*1.04);
+ rim.addColorStop(0,'#ffd9a0aa');rim.addColorStop(.7,'#ffd9a022');rim.addColorStop(1,'#00000000');
+ c.fillStyle=rim;c.beginPath();c.arc(px,py,pr,0,tau);c.fill();
+ c.strokeStyle='#1b3559';c.lineWidth=64;c.lineCap='round';c.globalAlpha=.34;
+ c.beginPath();c.moveTo(-160,128);c.quadraticCurveTo(130,52,616,176);c.stroke();
+ c.strokeStyle='#142c4c';c.lineWidth=48;c.globalAlpha=.3;
+ c.beginPath();c.moveTo(-150,470);c.quadraticCurveTo(210,566,620,452);c.stroke();
+ c.fillStyle='#ffd9a0';c.globalAlpha=1;
+ for(let i=0;i<26;i++){
+  const d=i%3+1,x=(i*97+31+time*d*4)%480,y=(i*163+57+time*d*6)%760;
+  c.globalAlpha=.06+d*.05;c.beginPath();c.arc(x,y,.6+d*.5,0,tau);c.fill();
+ }
+ c.restore();
+}
 function draw(){
  if(!ready)return;
  c.save();c.clearRect(0,0,480,760);
@@ -1362,7 +1392,7 @@ function draw(){
  c.fillStyle='#b9eaff';for(let i=0;i<90;i++){
   const depth=i%4+1,x=(i*83+19)%480,y=(i*137+time*depth*13)%770-5;
   c.globalAlpha=.13+depth*.105;c.fillRect(x,y,.4+depth*.22,depth*.65)
- }c.globalAlpha=1;
+}c.globalAlpha=1;emberBackdrop();
  if(['play','pause','pick'].includes(mode)){
  c.save();
  if(shake&&mode==='play'&&!reducedMotion)c.translate(Math.sin(time*93)*shake*.5,Math.cos(time*117)*shake*.5);
@@ -1394,23 +1424,23 @@ function draw(){
  if(ring)drawPulse(ring);
  for(const s of sparks){c.globalAlpha=clamp(s.life*2,0,1);c.fillStyle=s.color;c.fillRect(s.x,s.y,3,3)}c.globalAlpha=1;
  drawImpact(player);drawOrbs(player);c.restore();
- c.fillStyle='#030a1cda';c.fillRect(0,0,480,77);c.fillStyle='#b9eaff';c.font='700 15px monospace';
+ c.fillStyle='#07152ee0';c.fillRect(0,0,480,77);c.fillStyle='#cfeaff';c.font='700 15px monospace';
  if(player.impact){
   const hit=player.impact;c.save();c.globalAlpha=hit.left/.28;c.fillStyle=hit.shield?'#42ffff55':'#ff425566';
   c.fillRect(hit.shield?117:12,37,hit.shield?138:102,25);c.restore();
  }
  c.fillText(missions[mission]+' '+cycle+'轮 '+wave+'/4',18,30,100);c.fillText('得分 '+score+' / '+next,122,30,190);
- c.fillStyle=red;c.fillText('生命 '+player.hp+'/'+maxHealth(),18,56);
- c.fillStyle=cyan;c.fillText('护盾 '+player.shield+(player.shield?' · '+Math.ceil(player.shieldTimes[0])+'s':''),122,56);
+ c.fillStyle='#ffd9a0';c.fillText('生命 '+player.hp+'/'+maxHealth(),18,56);
+ c.fillStyle='#9fe6ff';c.fillText('护盾 '+player.shield+(player.shield?' · '+Math.ceil(player.shieldTimes[0])+'s':''),122,56);
  c.fillStyle='#b9eaff';c.fillText('击毁 '+kills,260,56);
  tacticalHUD(player);
  const previous=upgradeCount?upgradeThreshold(upgradeCount-1):0;
- c.fillStyle='#294057';c.fillRect(18,66,220,5);c.fillStyle=gold;c.fillRect(18,66,220*clamp((score-previous)/(next-previous),0,1),5);
+ c.fillStyle='#10233f';c.fillRect(18,66,220,5);c.fillStyle='#ffd9a0';c.fillRect(18,66,220*clamp((score-previous)/(next-previous),0,1),5);
  wingHUD(player);
  if(wave===4)for(const e of enemies){const x=e.side?(e.side<0?270:352):270,w=e.side?77:160;c.fillStyle='#422842';c.fillRect(x,64,w,6);c.fillStyle=e.closed?cyan:red;c.fillRect(x,64,w*clamp(e.hp/e.maxHp,0,1),6)}
  if(!spawned){
   const milestone=wave===1&&cycle>1&&(cycle-1)%5===0;
-  c.textAlign='center';c.fillStyle=wave===4?red:milestone?gold:cyan;c.font='bold 24px system-ui';
+  c.textAlign='center';c.fillStyle=wave===4?red:milestone?'#ffd9a0':'#9fe6ff';c.font='bold 24px system-ui';
   c.fillText(wave===4?'警报 · '+flagship+'号旗舰':wave===1&&cycle>1?'旗舰击破 · 第 '+cycle+' 轮':'第 '+cycle+' 轮 · 第 '+wave+' 波',240,300);
   c.font='600 16px system-ui';c.fillStyle='#dbedff';
    const target=flagship+' · '+tactics[fleet.indexOf(flagship)];
@@ -1418,8 +1448,8 @@ function draw(){
    player.mission?'击毁 2 艘'+missionName(player.mission)+' · 赢取改装刷新券':wave===1?'空格 / 右下角脉冲 · 清弹、震伤、短暂无敌':wave===3?'下一战 · '+target:'无受击、无突破可得 60 分，生命低于 5 时修复';
   c.fillText(tip,240,330,438);
   if(player.waveReport){
-   c.fillStyle='#06172bea';c.fillRect(48,345,384,34);
-   c.fillStyle=player.wavePerfect?cyan:'#ffd4a2';
+   c.fillStyle='#0a1c33ea';c.fillRect(48,345,384,34);
+   c.fillStyle=player.wavePerfect?'#9fe6ff':'#ffd4a2';
    c.fillText('上波  '+player.waveReport,240,368,368);
   }
  }
