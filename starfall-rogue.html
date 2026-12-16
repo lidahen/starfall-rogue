@@ -132,6 +132,47 @@ section.report:not(#pick) footer{color:#7fa3c7;letter-spacing:.2cqw}
 #cards button:nth-child(3){animation-delay:.1s}
 section.report:not(#pick) b{animation-delay:.06s}
 @media(prefers-reduced-motion:reduce){#pick,#cards button,section.report:not(#pick) h1,section.report:not(#pick) b{animation:none}#cards button{transition:none}}
+/* ===== 星海余烬 · 航线与整备弹窗 ===== */
+#dispatch,#bay{background:linear-gradient(155deg,#0e2440 0%,#071528 46%,#040c1a 100%);border:1px solid #ffd9a03d;border-radius:1.8cqw;box-shadow:0 2cqw 6cqw #000b,0 0 4cqw #1d4a7533,inset 0 0 0 .18cqw #ffffff0f}
+#dispatch::backdrop,#bay::backdrop{background:#020a1ae6;backdrop-filter:blur(6px)}
+#dispatch{--se-gold:#ffd9a0;--se-gold-hot:#fff6df;--se-ice:#9fe6ff;--se-line:#ffd9a036}
+#bay{--se-gold:#ffd9a0;--se-gold-hot:#fff6df;--se-ice:#9fe6ff;--se-line:#ffd9a036}
+#dispatch h2,#bay h2{font-family:'Noto Serif SC','Songti SC',serif;font-weight:900;letter-spacing:.6cqw;color:var(--se-gold-hot);text-shadow:0 0 3cqw #ffb45a4d}
+#dispatch h2{font-size:6.4cqw}
+#dispatch h2::after{content:'';display:block;width:22cqw;height:.4cqw;margin:1.8cqw 0 0;border-radius:1cqw;background:linear-gradient(90deg,#ffd9a0,#fff6df,#ffd9a000)}
+#dispatchList button{position:relative;border:1px solid var(--se-line);border-left:.8cqw solid #ffd9a066;border-radius:1.6cqw;background:linear-gradient(115deg,#122c4d,#08182f 72%);color:var(--se-ice);font-weight:800;letter-spacing:.2cqw;transition:border-color .16s,transform .16s,box-shadow .16s,background .16s}
+#dispatchList button:hover:not(:disabled),#dispatchList button:focus-visible:not(:disabled){border-color:#ffd9a0a6;border-left-color:#ffd9a0;background:linear-gradient(115deg,#18395f,#0a1e3a 72%);box-shadow:0 .8cqw 2.4cqw #0009,0 0 2.4cqw -0.6cqw #ffd9a066;outline:0;transform:translateY(-.2cqw)}
+#dispatchList button:focus-visible{outline:2px solid #ffd9a0;outline-offset:-.4cqw}
+#dispatchList button:active:not(:disabled){transform:translateY(.2cqw) scale(.997)}
+#dispatchList button:disabled{opacity:.52;border-left-color:#3b5878}
+#dispatchList button[aria-pressed=true]{border-color:#ffd9a0;border-left-color:#ffd9a0;color:#ffd9a0;background:linear-gradient(115deg,#1d4470,#0d2340 72%);box-shadow:inset 0 0 3cqw #ffd9a01f}
+#dispatchList span{color:#a8c6e2}
+#dispatchList button[aria-pressed=true] span{color:#cfe4f7}
+#dispatchNote{color:var(--se-gold);letter-spacing:.2cqw}
+#dispatch article>button,#dispatch #dismiss{border:1px solid var(--se-line);border-radius:1.4cqw;background:linear-gradient(180deg,#122c4d,#08182f);color:#cfe4f7;font-weight:800;letter-spacing:.4cqw;min-height:9cqw;transition:border-color .16s,transform .16s,background .16s}
+#dispatch article>button:hover,#dispatch article>button:focus-visible{border-color:#ffd9a0a6;background:linear-gradient(180deg,#18395f,#0a1e3a);outline:0}
+#dispatch article>button:active{transform:translateY(.2cqw)}
+#bay h3{color:var(--se-gold);letter-spacing:.4cqw;font-family:'Noto Serif SC','Songti SC',serif;font-weight:900}
+#bay header button{min-width:9cqw;border-radius:1.4cqw;border:1px solid var(--se-line);background:linear-gradient(180deg,#122c4d,#08182f);color:#cfe4f7;font-weight:800}
+#bay header button:hover:not(:disabled),#bay header button:focus-visible:not(:disabled){border-color:#ffd9a0a6;background:linear-gradient(180deg,#18395f,#0a1e3a);outline:0}
+#bayBody>button,#bay #back{border-radius:1.4cqw;font-weight:800;letter-spacing:.4cqw}
+#bay #back{color:#04202f;background:linear-gradient(180deg,#fff8e6,#ffd9a0 46%,#e8a95c);border:0;box-shadow:0 .9cqw 0 #a86a2e,0 1.2cqw 2.6cqw #000a}
+#bay #back:active{transform:translateY(.7cqw);box-shadow:0 .2cqw 0 #a86a2e,0 .6cqw 1.6cqw #000a}
+#bay #back:disabled{filter:saturate(.4) brightness(.82);box-shadow:0 .9cqw 0 #5c4a2f}
+#bay #profile button,#bay #kitList button{border-radius:1.2cqw;border:1px solid var(--se-line);background:linear-gradient(115deg,#122c4d,#08182f 72%);color:#d3e6f8;font-weight:700;transition:border-color .16s,transform .16s,background .16s}
+#bay #profile button:hover:not(:disabled),#bay #kitList button:hover:not(:disabled),#bay #profile button:focus-visible,#bay #kitList button:focus-visible{border-color:#ffd9a0a6;background:linear-gradient(115deg,#18395f,#0a1e3a 72%);outline:0}
+#bay #kitList button[aria-pressed=true],#bay #profile button[aria-pressed=true]{border-color:var(--tone);color:var(--tone);background:linear-gradient(115deg,#18395f,#0a1e3a 72%);box-shadow:inset 0 0 2.4cqw -0.4cqw var(--tone)}
+#bay #portrait{border-radius:1.6cqw;border:1px solid #ffd9a03d;background:radial-gradient(ellipse 80% 60% at 50% 22%,#1d4a75cc 0%,#08182f00 74%);box-shadow:inset 0 0 3cqw #0009}
+#bay #funds{color:var(--se-gold);letter-spacing:.3cqw;text-shadow:0 0 2cqw #ffb45a55}
+#bay #badges div{border-left:.6cqw solid #3b5878;border-radius:1cqw;background:linear-gradient(100deg,#0b2140,#061529);color:#a8c6e2}
+#bay #badges strong{color:#dceaf8}
+#bay #badges .earned{border-color:#ffd9a0;background:linear-gradient(100deg,#1d3d60,#0b2140)}
+#bay #badges .earned strong{color:#ffd9a0}
+#bay #bayNote{color:#9fbcd6}
+#bay #bayNote.warn{color:#ffad93}
+#dispatch[open],#bay[open]{animation:seDialogIn .24s cubic-bezier(.16,1.02,.3,1) backwards}
+@keyframes seDialogIn{from{opacity:0;transform:translateY(1.6cqw) scale(.985)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){#dispatch[open],#bay[open],#dispatchList button,#bay #profile button,#bay #kitList button,#bay #back{animation:none;transition:none}}
 </style>
 <main><canvas width="960" height="1520"></canvas><button id="pulse" hidden>脉冲</button><button id="assist" hidden aria-label="机娘支援，快捷键 E"></button>
 <section class="hangar"><small>STARFALL / ENDLESS</small><h1>星际大战</h1><b>选择出击搭档</b>
