@@ -2,6 +2,27 @@
 
 - `starfall-rogue.html` 是当前单文件游戏，双击即可离线游玩。
 - `starfall.html`：早期街机版，作为旧版留存。
+## 渲染层：Three.js + 浮雕飞船
+
+战斗画面由两层叠成，互不干扰：
+
+1. **WebGL 层**（底层，`<canvas id="gl">`）：Three.js r169 内联在同一个 HTML 里，无需联网、无 CDN、无构建步骤。包含程序化星云 shader、900 颗星点、行星与大气环、5 团漂移星云、34 条残骸光带，相机有缓慢视差。
+2. **Canvas 2D 层**（上层，原 `<canvas>`）：弹幕、敌弹、粒子、HUD、文字全部保持原样，因此命中判定、擦弹、连段等逻辑没有任何改动。
+
+飞船不再是贴图，而是**浮雕网格**：把立绘的 alpha 通道转成距离场高度图，再用 `BufferGeometry` 逐顶点位移生成带厚度的网格，配 `MeshStandardMaterial`（暖金主光 + 冰蓝轮廓光）获得真实的明暗与边缘高光。
+
+| 资源 | 用途 | 体积 |
+|---|---|---|
+| `assets/player-height.png` | 玩家机高度图 | 5.7 KB |
+| `assets/flagship-height.png` | 旗舰高度图 | 7.7 KB |
+| `assets/elite-height.png` | 精英舰高度图 | 7.3 KB |
+| `assets/interceptor-height.png` | 杂兵高度图 | 5.8 KB |
+
+高度图由命令 `node _review/make-height.cjs` 从对应立绘重新生成，改立绘后重跑即可。
+
+**降级策略**：Three.js 未加载、WebGL 初始化失败、或高度图缺失时，`glx` 为空、`gl3.ready` 为 false，游戏自动退回原来的纯 2D 绘制路径，不影响可玩性。降低显卡压力时也可在浏览器里关掉 WebGL 加速来验证这条路径。
+
+实测（Edge headless，390×844、DPR 2）：机库 87.9 fps、战斗 88.7 fps、160 弹幕 + 12 敌机压测 89.8 fps，p95 帧时间 11.3 ms，单帧 WebGL draw call 6–17、三角面 0.5–19 万，首屏 ready 约 1.0 s。
 
 ## 选择航线
 
