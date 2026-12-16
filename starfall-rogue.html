@@ -65,6 +65,26 @@ section.report:not(#pick){padding-top:10cqw}section.report:not(#pick) h1{font-si
 #mission{position:absolute;top:1.6%;left:33%;font-size:3cqw;padding:1.7cqw 2cqw;color:#ffdb8c}.report #mission{display:none}
 #dispatch{width:min(94vw,59dvh);container-type:inline-size;background:linear-gradient(150deg,#142c49,#050d22 70%);border:1px solid #62dfef88;color:#e2f6ff;border-radius:16px;padding:0;max-height:94dvh;overflow:auto}
 #dispatch::backdrop{background:#010619dc;backdrop-filter:blur(5px)}#dispatch,#dispatch *{touch-action:pan-y}#dispatch article{padding:5cqw;display:grid;gap:3cqw;font-size:3.6cqw;line-height:1.55}#dispatch h2{margin:0;font-size:6cqw}#dispatchList{display:grid;gap:2cqw}#dispatchList button{text-align:left;padding:3cqw;background:linear-gradient(110deg,#153152,#0b1831);font-size:4cqw;color:#80fff4}#dispatchList span{display:block;color:#c9d9ee;font-size:3.4cqw;font-weight:400;margin-top:1cqw}#dispatchList button:disabled{opacity:.6}#dispatchList button[aria-pressed=true]{border-color:#ffcc68;color:#ffcc68}#dispatchNote,#bond{color:#ffda8a;white-space:pre-line}#store{position:absolute;top:38cqw;padding:1.4cqw 3cqw;color:#81ffde;font-size:3cqw}#ranking{max-height:35cqw;overflow:auto;touch-action:pan-y}
+/* 首页卡片改用高清立绘：img 保留 src 供测试读取，视觉由 ::before 承载 */
+#squad button::before{content:'';position:absolute;inset:0 0 11cqw 0;background-image:var(--hero,none);background-size:contain;background-repeat:no-repeat;background-position:center bottom;z-index:1;pointer-events:none;filter:drop-shadow(0 .8cqw 1.6cqw #000a) var(--tint,none)}
+#squad img{opacity:0}
+/* ===== 星海余烬 · 美术换新 ===== */
+section.hangar{--gold:#ffd9a0;--ice:#9fe6ff}
+section.hangar::before{content:'';position:absolute;inset:0;background:url(assets/hangar-bg.jpg) center/cover no-repeat;z-index:0;pointer-events:none}
+section.hangar::after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,#03102acc 0%,#03102a55 26%,#04142bb0 62%,#020a1cf5 100%);z-index:0;pointer-events:none}
+section.hangar>*{position:relative;z-index:1}
+section.hangar small{color:#9fe6ff;text-shadow:0 0 1.6cqw #4fc8ff88;opacity:.92}
+section.hangar h1{font-family:'Noto Serif SC','Songti SC',serif;font-weight:900;font-size:11.4cqw;letter-spacing:1.1cqw;color:#fbfdff;text-shadow:0 .5cqw 0 #2f6ea8,0 0 6cqw #6fd6ff77,0 0 16cqw #2ea8ff44;margin:2.4cqw 0 0}
+section.hangar h1::after{content:'';display:block;width:44cqw;height:.5cqw;margin:1.6cqw auto 0;border-radius:1cqw;background:linear-gradient(90deg,transparent,#ffd9a0,#fff6df,#ffd9a0,transparent);box-shadow:0 0 2.4cqw #ffd9a088}
+section.hangar b{color:#ffd9a0;letter-spacing:1.6cqw;text-shadow:0 0 2cqw #ffb45a55}
+#squad button{border-radius:2.4cqw;clip-path:none;border:1px solid #9fd8ff44;background:linear-gradient(180deg,#0d2748cc,#04101fdd);box-shadow:0 1.2cqw 3cqw #0008,inset 0 0 0 .2cqw #ffffff10}
+#squad button[aria-pressed=true]{border-color:var(--accent);box-shadow:0 1.4cqw 3.4cqw #000a,0 0 3cqw -0.6cqw var(--accent),inset 0 0 0 .2cqw var(--accent)}
+#squad button[aria-pressed=true]::before{content:'';position:absolute;inset:0;background:radial-gradient(ellipse at 50% 78%,var(--accent) 0%,transparent 62%);opacity:.3;pointer-events:none;z-index:0}
+#squad img{z-index:1;filter:drop-shadow(0 .8cqw 1.6cqw #000a) var(--tint,none)}
+#squad span{z-index:2;background:linear-gradient(#0a1c33f2,#030b1afa);border-top:1px solid #9fd8ff2e;text-shadow:0 .3cqw .8cqw #000c}
+#go{font-family:'Noto Serif SC',serif;font-weight:900;font-size:4.9cqw;letter-spacing:1.4cqw;color:#04202f;background:linear-gradient(180deg,#fff8e6,#ffd9a0 42%,#e8a95c);border:0;border-radius:1.6cqw;clip-path:none;padding:3.4cqw 12cqw;box-shadow:0 1.2cqw 0 #a86a2e,0 1.6cqw 3.4cqw #000a,0 0 5cqw #ffc97866}
+#go:active{transform:translateY(.9cqw);box-shadow:0 .4cqw 0 #a86a2e,0 .8cqw 2cqw #000a}
+#go:disabled{filter:saturate(.35) brightness(.8)}
 </style>
 <main><canvas width="960" height="1520"></canvas><button id="pulse" hidden>脉冲</button><button id="assist" hidden aria-label="机娘支援，快捷键 E"></button>
 <section class="hangar"><small>STARFALL / ENDLESS</small><h1>星际大战</h1><b>选择出击搭档</b>
@@ -96,12 +116,13 @@ section.report:not(#pick){padding-top:10cqw}section.report:not(#pick) h1{font-si
 'use strict';
 const $=s=>document.querySelector(s),canvas=$('canvas'),c=canvas.getContext('2d'),panel=$('section'),pulse=$('#pulse'),pause=$('#pause'),go=$('#go');
 c.scale(2,2);c.imageSmoothingQuality='high';
+const heroSrc=['assets/hero-pilot0.webp','assets/hero-pilot1.webp','assets/hero-pilot2.webp','assets/hero-pilot3.webp','assets/hero-pilot4.webp','assets/hero-pilot5.webp'];
 const art={},supplyNames=['shield','repair','boost','pulse'];let ready=false;
 go.disabled=true;go.textContent='正在整备';
 const artPack=JSON.parse($('#art-pack').textContent);
 Promise.all(Object.entries(artPack).map(async ([key,url])=>{
  const img=new Image();img.src=url;await img.decode();art[key]=img;
-})).then(()=>{pilots.forEach((_,i)=>{const img=squad.children[i]?.querySelector?.('img');if(img)img.src=art['pilot'+i].src});ready=true;go.disabled=false;go.textContent='开始出击'}).catch(()=>{go.textContent='资源异常，请刷新'});
+})).then(()=>{pilots.forEach((_,i)=>{const img=squad.children[i]?.querySelector?.('img');if(img){img.src=art['pilot'+i].src;img.style.setProperty('--hero','url('+heroSrc[i]+')')}});ready=true;go.disabled=false;go.textContent='开始出击'}).catch(()=>{go.textContent='资源异常，请刷新'});
 const cyan='#65fff4',red='#ff527e',gold='#ffcc68',tau=Math.PI*2,clamp=(x,a,b)=>Math.max(a,Math.min(x,b));
 let rand=Math.random;
 const fleet=['曙光','夜蚀','双子星','星海吞噬者','天穹女王','零界幽灵'];
