@@ -1,0 +1,19 @@
+# 本地部署脚本含服务器地址与私钥路径，不纳入公开仓库
+deploy.ps1
+
+# 依赖与构建产物
+node_modules/
+dist/
+
+# 编辑器与系统文件
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# 临时与日志
+*.log
+*.tmp
+*.bak
+.tmp/
