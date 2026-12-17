@@ -25,7 +25,7 @@ async function check(){
  await send('Emulation.setDeviceMetricsOverride',{width:390,height:844,mobile:true,deviceScaleFactor:1});
  await send('Page.navigate',{url:file});
  await until(()=>ev('typeof ready !== "undefined" && ready'));
- assert.equal(await ev('Object.values(art).filter(img=>img.naturalWidth).length'),15);
+assert.equal(await ev('Object.values(art).filter(img=>img.naturalWidth).length'),16); // 15 张原画 + hangar 首页背景
  await until(()=>ev(`Array.from(document.querySelectorAll('#squad img')).filter(img=>img.naturalWidth).length===6`));
  assert.ok(await ev(`pilots.every((_,i)=>{
   selectPilot(i);renderBay();const img=art['pilot'+i],[x,y,w,h]=faceFrames[i];

@@ -61,7 +61,7 @@ const gl3 = (() => {
   );
   scene.add(skyMesh);
 
-  // ---------- 远景手绘星云（assets/orbit.jpg，纹理在 loadAll 挂上） ----------
+  // ---------- 远景手绘星云（art-pack.orbit，纹理在 loadAll 挂上） ----------
   const backdropMat = new T.MeshBasicMaterial({ color: 0x0a1c33, depthWrite: false, depthTest: false });
   const backdrop = new T.Mesh(new T.PlaneGeometry(1500, 2360), backdropMat);
   backdrop.position.set(0, 0, -1800);

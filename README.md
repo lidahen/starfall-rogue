@@ -1,6 +1,6 @@
 # 星际大战
 
-- `starfall-rogue.html` 是当前单文件游戏，双击即可离线游玩。
+- `starfall-rogue.html` 是当前单文件游戏：美术（含 4 张高度图、首页背景）全部以 base64 内联，双击即可离线游玩，部署也只需要这一个文件。
 - `starfall.html`：早期街机版，作为旧版留存。
 ## 渲染层：Three.js + 浮雕飞船
 
@@ -15,9 +15,9 @@
 
 **帧率自保护**：连续 90 帧超过 26ms，先关闭 bloom；仍然不达标再把像素比降到 1。
 
-**降级策略**：Three.js 未加载、WebGL 初始化失败、或高度图缺失时，`glx` 为空、`gl3.ready` 为 false，游戏自动退回原来的纯 2D 绘制路径，不影响可玩性。
+**降级策略**：Three.js 未加载、WebGL 初始化失败、或高度图解码失败时，`glx` 为空、`gl3.ready` 为 false，游戏自动退回原来的纯 2D 绘制路径，不影响可玩性。
 
-**维护**：GL 层源码在 `_review/gl-layer.js`，改完执行 `node _review/inject-gl.cjs` 回填到 `starfall-rogue.html`；高度图用 `node _review/make-height.cjs` 从立绘重新生成。
+**维护**：GL 层源码在 `_review/gl-layer.js`，改完执行 `node _review/inject-gl.cjs` 回填到 `starfall-rogue.html`（该脚本会把 4 张高度图以 data URI 内联，保证 HTML 自包含）；高度图用 `node _review/make-height.cjs` 从立绘重新生成；首页背景内联、立绘显隐等自包含处理在 `_review/patch-selfcontained.cjs`（幂等，可重复执行）。
 
 | 资源 | 用途 | 体积 |
 |---|---|---|
@@ -26,6 +26,7 @@
 | `assets/elite-height.png` | 精英舰高度图 | 7.3 KB |
 | `assets/interceptor-height.png` | 杂兵高度图 | 5.8 KB |
 
+这 4 张 PNG 只是**源文件**：`inject-gl.cjs` 回填时把它们以 data URI 写进 HTML，运行时不会再发任何 `assets/` 请求（线上目录只有 `index.html`）。`assets/hero-pilot0..5.webp` 是早期首页立绘方案留下的素材，当前 HTML 未引用。
 实测（Edge headless，390×844、DPR 2）：机库 84.8 fps、战斗 88.7 fps、160 弹幕 + 12 敌机压测 89.8 fps，p95 帧时间 11.3 ms，单帧 WebGL draw call 11–15、三角面 426–13.9 万，首屏 ready 约 1.0 s。
 
 ## 选择航线
@@ -124,6 +125,10 @@
 | 星绫 | 虚步 · 启动无敌延长至 1.1 秒 | 逐星 · 跃迁中擦弹减脉冲冷却，每次支援最多减 3 秒 |
 
 首轮旗舰以扇射开场，之后随机轮换招式。曙光擅长扇射，夜蚀擅长双翼夹击，两者都会使用星环、交叉阵和流星雨。从第二轮起半血后加入双速螺旋，以及各自的扇形缺口或月环缺口。屏幕会预告下一招，同一招不会连续出现。所有子弹发射后保持固定方向。
+
+## 部署
+
+`powershell -ExecutionPolicy Bypass -File .\deploy.ps1` 把 `starfall-rogue.html` 上传到 `113.44.133.179:/opt/tools/xingji/index.html`（会先备份上一版）。脚本开头会校验 HTML 里不再有 `assets/` 外部引用，否则直接报错——服务器上只有这一个文件，漏传素材就会 404 并静默降级。线上地址 https://game.mengyao.icu/xingji/ ，Cloudflare 为 DYNAMIC 不缓存，刷新即可看到新版。
 
 ## 复测
 
