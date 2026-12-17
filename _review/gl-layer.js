@@ -43,7 +43,7 @@ const gl3 = (() => {
   const skyMesh = new T.Mesh(
     new T.SphereGeometry(3000, 32, 24),
     new T.ShaderMaterial({
-      side: T.BackSide, depthWrite: false, uniforms: skyUniforms,
+      side: T.BackSide, depthWrite: false, depthTest: false, uniforms: skyUniforms,
       vertexShader: 'varying vec3 vP;void main(){vP=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
       fragmentShader: [
         'varying vec3 vP;uniform float uTime;',
@@ -54,21 +54,24 @@ const gl3 = (() => {
         ' float n=sin(d.x*3.1+uTime*0.06)*sin(d.y*2.3-uTime*0.045)*sin(d.z*2.0+uTime*0.035);',
         ' col+=vec3(0.05,0.11,0.20)*smoothstep(0.15,1.0,n);',
         ' col+=vec3(1.0,0.851,0.627)*0.055*smoothstep(0.42,0.0,abs(d.y-0.10));',
+        ' col*=0.38;',
         ' gl_FragColor=vec4(col,1.0);',
         '}'
       ].join('\n')
     })
   );
+  skyMesh.renderOrder = -30;
   scene.add(skyMesh);
 
   // ---------- 远景手绘星云（art-pack.orbit，纹理在 loadAll 挂上） ----------
-  const backdropMat = new T.MeshBasicMaterial({ color: 0x0a1c33, depthWrite: false, depthTest: false });
+  // 手绘星云只有底部亮带，改成叠加在程序化星空之上（黑的地方加不上去），整屏才有层次
+  const backdropMat = new T.MeshBasicMaterial({ color: 0x0a1c33, transparent: true, blending: T.AdditiveBlending, depthWrite: false, depthTest: false });
   const backdrop = new T.Mesh(new T.PlaneGeometry(1500, 2360), backdropMat);
   backdrop.position.set(0, 0, -1800);
   backdrop.renderOrder = -20;
   scene.add(backdrop);
-  // 压暗层：保证弹幕与 HUD 可读，数值已按截图调过
-  const shadeMat = new T.MeshBasicMaterial({ color: 0x03081a, transparent: true, opacity: 0.62, depthWrite: false, depthTest: false });
+  // 压暗层：只压星空/手绘星云（renderOrder 更早，后面的云团/星点/飞船不受影响），按截图亮度调过
+  const shadeMat = new T.MeshBasicMaterial({ color: 0x03081a, transparent: true, opacity: 0.52, depthWrite: false, depthTest: false });
   const shade = new T.Mesh(new T.PlaneGeometry(1500, 2360), shadeMat);
   shade.position.set(0, 0, -1790);
   shade.renderOrder = -19;
@@ -144,7 +147,7 @@ const gl3 = (() => {
   const cloudMeshes = CLOUDS.map(c => {
     const m = new T.Mesh(
       new T.PlaneGeometry(c.r, c.r * 0.78),
-      new T.MeshBasicMaterial({ map: cloudTex, color: c.c, transparent: true, opacity: c.a, blending: T.AdditiveBlending, depthWrite: false, depthTest: false })
+      new T.MeshBasicMaterial({ map: cloudTex, color: c.c, transparent: true, opacity: Math.min(0.4, c.a * 1.7), blending: T.AdditiveBlending, depthWrite: false, depthTest: false })
     );
     m.position.set(c.x, c.y, c.z);
     m.renderOrder = -10;
@@ -153,13 +156,16 @@ const gl3 = (() => {
   });
 
   // ---------- 飞船浮雕网格 ----------
+  // segs 决定浮雕网格密度；敌机在屏幕上只有 48–71px，用不到满密度，否则同屏 8 架就是 20 万面
   const SHIP = {
     player: { h: 'assets/player-height.png', depth: 0.075, segs: 150 },
-    flagship: { h: 'assets/flagship-height.png', depth: 0.090, segs: 110 },
-    elite: { h: 'assets/elite-height.png', depth: 0.080, segs: 110 },
-    interceptor: { h: 'assets/interceptor-height.png', depth: 0.065, segs: 110 }
+    flagship: { h: 'assets/flagship-height.png', depth: 0.090, segs: 96 },
+    elite: { h: 'assets/elite-height.png', depth: 0.080, segs: 72 },
+    interceptor: { h: 'assets/interceptor-height.png', depth: 0.065, segs: 56 }
   };
-  const ships = {};
+  // 每种船一份几何+材质（defs），网格按需从对象池（pools）取：同屏同类型敌机可以有多架
+  const defs = {}, pools = {}, used = {};
+  const ships = pools;
   let shipAssetsReady = false;
 
   function buildRelief(colorImg, heightImg, depth, segs) {
@@ -194,33 +200,47 @@ const gl3 = (() => {
   function makeShip(key, colorTex, heightTex) {
     const cfg = SHIP[key];
     const geo = buildRelief(colorTex.image, heightTex.image, cfg.depth, cfg.segs);
+    // metalness 拉高又没有环境贴图时，金属材质几乎没有漫反射，敌机在深空里会黑成看不见；
+    // 这里改成低金属度 + emissiveMap 自发光，让立绘颜色稳定读得出来，高光仍由灯光给
     const mat = new T.MeshStandardMaterial({
       map: colorTex, transparent: true, alphaTest: 0.35,
-      roughness: 0.42, metalness: 0.62,
-      emissive: 0x16324f, emissiveIntensity: 0.42,
+      roughness: 0.55, metalness: 0.18,
+      emissiveMap: colorTex, emissive: 0xffffff, emissiveIntensity: key === 'player' ? 0.36 : 0.62,
       side: T.DoubleSide
     });
-    const mesh = new T.Mesh(geo, mat);
-    mesh.visible = false;
-    mesh.frustumCulled = false;
-    scene.add(mesh);
-    ships[key] = { mesh, geo, mat, verts: geo.attributes.position.count };
+    defs[key] = { geo, mat, verts: geo.attributes.position.count };
+    pools[key] = [];
+    used[key] = 0;
   }
 
   const W2D = 480, H2D = 760;
   const toGL = (x, y) => [x - W2D / 2, H2D / 2 - y];
 
+  // 每帧按调用顺序取（或新建）池里的第 N 个网格；hideShips 统一归还
   function placeShip(key, x, y, size, tilt, zOff) {
-    const s = ships[key];
-    if (!s) return;
+    const def = defs[key];
+    if (!def) return;
+    const pool = pools[key];
+    const i = used[key]++;
+    let mesh = pool[i];
+    if (!mesh) {
+      mesh = new T.Mesh(def.geo, def.mat);
+      mesh.frustumCulled = false;
+      mesh.visible = false;
+      scene.add(mesh);
+      pool[i] = mesh;
+    }
     const g = toGL(x, y);
-    s.mesh.position.set(g[0], g[1], zOff || 0);
-    s.mesh.rotation.set(0, 0, tilt);
-    s.mesh.scale.set(size, size, size);
-    s.mesh.visible = true;
+    mesh.position.set(g[0], g[1], zOff || 0);
+    mesh.rotation.set(0, 0, tilt);
+    mesh.scale.set(size, size, size);
+    mesh.visible = true;
   }
   function hideShips() {
-    for (const k in ships) ships[k].mesh.visible = false;
+    for (const k in pools) {
+      used[k] = 0;
+      for (const m of pools[k]) if (m.visible) m.visible = false;
+    }
   }
 
   // ---------- 自建 bloom：亮部提取 → 分离高斯 → 叠加 ----------
@@ -402,9 +422,9 @@ const gl3 = (() => {
       backTex.colorSpace = T.SRGBColorSpace;
       backTex.needsUpdate = true;
       backdropMat.map = backTex;
-      backdropMat.color.set(0xffffff);
+      backdropMat.color.set(0xffffff); // 叠加混合：贴图颜色原样加到程序化星空上
       backdropMat.needsUpdate = true;
-      skyMesh.visible = false;
+      // 星云球保持可见（renderOrder -30 先画），不再被手绘图整屏盖住
     } catch (e) { }
     const jobs = [];
     for (const key of Object.keys(SHIP)) {

@@ -6,10 +6,10 @@
 
 战斗画面由两层叠成，互不干扰：
 
-1. **WebGL 层**（底层，`<canvas id="gl">`）：Three.js r169 内联在同一个 HTML 里，无需联网、无 CDN、无构建步骤。包含手绘星云背景平面、900 颗星点、7 团漂移星云、34 条残骸光带，相机有缓慢视差。
+1. **WebGL 层**（底层，`<canvas id="gl">`）：Three.js r169 内联在同一个 HTML 里，无需联网、无 CDN、无构建步骤。背景是「程序化星云球 + 手绘星云叠加（Additive）」两层合成，再加 900 颗星点、7 团漂移云团、34 条残骸光带，相机有缓慢视差。
 2. **Canvas 2D 层**（上层，原 `<canvas>`）：弹幕、敌弹、粒子、HUD、文字全部保持原样，因此命中判定、擦弹、连段等逻辑没有任何改动。
 
-飞船不再是贴图，而是**浮雕网格**：把立绘的 alpha 通道转成距离场高度图，再用 `BufferGeometry` 逐顶点位移生成带厚度的网格，配 `MeshStandardMaterial`（暖金主光 + 冰蓝轮廓光）获得真实的明暗与边缘高光。
+飞船不再是贴图，而是**浮雕网格**：把立绘的 alpha 通道转成距离场高度图，再用 `BufferGeometry` 逐顶点位移生成带厚度的网格，配 `MeshStandardMaterial`（暖金主光 + 冰蓝轮廓光）获得真实的明暗与边缘高光。材质用低金属度（0.18）+ `emissiveMap` 自发光：没有环境贴图时高金属度几乎没有漫反射，敌机会黑成看不见；自发光保证立绘颜色在任何亮度下都读得出来。同类型敌机可能同屏多架，所以网格按 key 走对象池（`defs` 存几何与材质，`pools` 存实例）：`placeShip` 每帧按调用顺序取池中第 N 个实例，`hideShips` 统一归还。
 
 **后处理**：不依赖 three 的 EffectComposer / UnrealBloomPass。自建四级 bloom——亮部提取（3×3 亮度采样 + 阈值）、水平/垂直两次分离高斯（5 点权重，1/4 分辨率）、最后叠加到场景。最终 pass 统一做 ACES 色调映射与 sRGB 编码，因此「直出」与「走后处理」两条路径的色彩管线一致，不会出现发灰或整体提亮。
 
@@ -27,7 +27,7 @@
 | `assets/interceptor-height.png` | 杂兵高度图 | 5.8 KB |
 
 这 4 张 PNG 只是**源文件**：`inject-gl.cjs` 回填时把它们以 data URI 写进 HTML，运行时不会再发任何 `assets/` 请求（线上目录只有 `index.html`）。`assets/hero-pilot0..5.webp` 是早期首页立绘方案留下的素材，当前 HTML 未引用。
-实测（Edge headless，390×844、DPR 2）：机库 84.8 fps、战斗 88.7 fps、160 弹幕 + 12 敌机压测 89.8 fps，p95 帧时间 11.3 ms，单帧 WebGL draw call 11–15、三角面 426–13.9 万，首屏 ready 约 1.0 s。
+实测（Edge headless，390×844、DPR 2）：机库 88 fps、战斗 89 fps、20 敌机 + 28 弹幕压测 89.8 fps，p95 帧时间 11.2 ms，首屏 ready 约 1.2 s。战斗画面 draw call 22、三角面 14.2 万（压测 54 call / 34.3 万）；敌机网格细分 56–96 段（`SHIP[*].segs`），玩家机保留 150 段。战斗背景亮度 lum 41（纯 2D 兜底路径为 23）。
 
 ## 选择航线
 
