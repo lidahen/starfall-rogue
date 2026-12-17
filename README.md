@@ -6,10 +6,18 @@
 
 战斗画面由两层叠成，互不干扰：
 
-1. **WebGL 层**（底层，`<canvas id="gl">`）：Three.js r169 内联在同一个 HTML 里，无需联网、无 CDN、无构建步骤。包含程序化星云 shader、900 颗星点、行星与大气环、5 团漂移星云、34 条残骸光带，相机有缓慢视差。
+1. **WebGL 层**（底层，`<canvas id="gl">`）：Three.js r169 内联在同一个 HTML 里，无需联网、无 CDN、无构建步骤。包含手绘星云背景平面、900 颗星点、7 团漂移星云、34 条残骸光带，相机有缓慢视差。
 2. **Canvas 2D 层**（上层，原 `<canvas>`）：弹幕、敌弹、粒子、HUD、文字全部保持原样，因此命中判定、擦弹、连段等逻辑没有任何改动。
 
 飞船不再是贴图，而是**浮雕网格**：把立绘的 alpha 通道转成距离场高度图，再用 `BufferGeometry` 逐顶点位移生成带厚度的网格，配 `MeshStandardMaterial`（暖金主光 + 冰蓝轮廓光）获得真实的明暗与边缘高光。
+
+**后处理**：不依赖 three 的 EffectComposer / UnrealBloomPass。自建四级 bloom——亮部提取（3×3 亮度采样 + 阈值）、水平/垂直两次分离高斯（5 点权重，1/4 分辨率）、最后叠加到场景。最终 pass 统一做 ACES 色调映射与 sRGB 编码，因此「直出」与「走后处理」两条路径的色彩管线一致，不会出现发灰或整体提亮。
+
+**帧率自保护**：连续 90 帧超过 26ms，先关闭 bloom；仍然不达标再把像素比降到 1。
+
+**降级策略**：Three.js 未加载、WebGL 初始化失败、或高度图缺失时，`glx` 为空、`gl3.ready` 为 false，游戏自动退回原来的纯 2D 绘制路径，不影响可玩性。
+
+**维护**：GL 层源码在 `_review/gl-layer.js`，改完执行 `node _review/inject-gl.cjs` 回填到 `starfall-rogue.html`；高度图用 `node _review/make-height.cjs` 从立绘重新生成。
 
 | 资源 | 用途 | 体积 |
 |---|---|---|
@@ -18,11 +26,7 @@
 | `assets/elite-height.png` | 精英舰高度图 | 7.3 KB |
 | `assets/interceptor-height.png` | 杂兵高度图 | 5.8 KB |
 
-高度图由命令 `node _review/make-height.cjs` 从对应立绘重新生成，改立绘后重跑即可。
-
-**降级策略**：Three.js 未加载、WebGL 初始化失败、或高度图缺失时，`glx` 为空、`gl3.ready` 为 false，游戏自动退回原来的纯 2D 绘制路径，不影响可玩性。降低显卡压力时也可在浏览器里关掉 WebGL 加速来验证这条路径。
-
-实测（Edge headless，390×844、DPR 2）：机库 87.9 fps、战斗 88.7 fps、160 弹幕 + 12 敌机压测 89.8 fps，p95 帧时间 11.3 ms，单帧 WebGL draw call 6–17、三角面 0.5–19 万，首屏 ready 约 1.0 s。
+实测（Edge headless，390×844、DPR 2）：机库 84.8 fps、战斗 88.7 fps、160 弹幕 + 12 敌机压测 89.8 fps，p95 帧时间 11.3 ms，单帧 WebGL draw call 11–15、三角面 426–13.9 万，首屏 ready 约 1.0 s。
 
 ## 选择航线
 
