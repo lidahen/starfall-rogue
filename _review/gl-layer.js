@@ -38,6 +38,38 @@ const gl3 = (() => {
   fillLight.position.set(-320, 420, 700);
   scene.add(fillLight);
 
+  // ---------- M3：程序化环境贴图（PMREM）→ scene.environment ----------
+  // 小尺寸渐变贴图（≈2KB 运行时生成，不占包体）→ PMREM，让 metalness 0.42 的飞船有金属高光。
+  // PMREM 不可用（旧 Safari / 无扩展）时静默跳过，保留无环境贴图的降级效果。
+  try {
+    const ew = 64, eh = 32;
+    const envData = new Uint8Array(ew * eh * 4);
+    for (let iy = 0; iy < eh; iy++) {
+      const v = iy / (eh - 1); // 0 顶部 → 1 底部
+      for (let ix = 0; ix < ew; ix++) {
+        const u = ix / (ew - 1);
+        // 上半：冰蓝夜空 + 暖金主光带（偏右上），下半：深空底
+        let r = 10, g = 22, b = 46;
+        const top = Math.pow(1 - v, 1.6);
+        r += 60 * top * (0.55 + 0.45 * u);
+        g += 110 * top * (0.55 + 0.45 * u);
+        b += 190 * top * (0.6 + 0.4 * u);
+        const glow = Math.pow(Math.max(0, 1 - v * 2.2), 2) * Math.pow(u, 1.4);
+        r += 235 * glow; g += 190 * glow; b += 120 * glow;
+        const o = (iy * ew + ix) * 4;
+        envData[o] = Math.min(255, r); envData[o + 1] = Math.min(255, g); envData[o + 2] = Math.min(255, b); envData[o + 3] = 255;
+      }
+    }
+    const envTex = new T.DataTexture(envData, ew, eh, T.RGBAFormat);
+    envTex.mapping = T.EquirectangularReflectionMapping;
+    envTex.colorSpace = T.SRGBColorSpace;
+    envTex.needsUpdate = true;
+    const pmrem = new T.PMREMGenerator(renderer);
+    const envRT = pmrem.fromEquirectangular(envTex);
+    scene.environment = envRT.texture;
+    envTex.dispose(); pmrem.dispose();
+  } catch (e) { /* 无 PMREM：跳过，保留 metalness 0.42 的漫反射 + emissive 自发光 */ }
+
   // ---------- 背景：星云 shader 球（手绘图加载前的兜底） ----------
   const skyUniforms = { uTime: { value: 0 } };
   const skyMesh = new T.Mesh(
@@ -71,11 +103,46 @@ const gl3 = (() => {
   backdrop.renderOrder = -20;
   scene.add(backdrop);
   // 压暗层：只压星空/手绘星云（renderOrder 更早，后面的云团/星点/飞船不受影响），按截图亮度调过
-  const shadeMat = new T.MeshBasicMaterial({ color: 0x03081a, transparent: true, opacity: 0.52, depthWrite: false, depthTest: false });
+  const shadeMat = new T.MeshBasicMaterial({ color: 0x03081a, transparent: true, opacity: 0.60, depthWrite: false, depthTest: false });
   const shade = new T.Mesh(new T.PlaneGeometry(1500, 2360), shadeMat);
   shade.position.set(0, 0, -1790);
   shade.renderOrder = -19;
   scene.add(shade);
+
+  // ---------- M1 大主体 + 纵深：行星（远景 z≈-1500）与尘埃（近景 z≈-400/-300） ----------
+  // 行星贴图在 loadAll 挂上（由 inject-gl 内联为 data URI 的 planet 图）
+  const planetMat = new T.MeshBasicMaterial({ color: new T.Color(1.28, 1.28, 1.28), transparent: true, opacity: 1, blending: T.AdditiveBlending, depthWrite: false, depthTest: false });
+  const planet = new T.Mesh(new T.PlaneGeometry(1500, 1500), planetMat);
+  planet.position.set(0, 0, -1500);
+  planet.renderOrder = -8;
+  planet.visible = false; // 贴图就绪后再显示
+  scene.add(planet);
+  new T.TextureLoader().load('assets/planet.webp', (tex) => {
+    tex.colorSpace = T.SRGBColorSpace;
+    tex.anisotropy = 4;
+    planetMat.map = tex;
+    planetMat.needsUpdate = true;
+    planet.visible = true;
+  }, undefined, () => { /* 贴图失败则保持隐藏，背景照常 */ });
+
+  // 尘埃层：两层半透明贴图，向下漂移 6–10 u/s，视差偏大（±40）
+  const dustMatA = new T.MeshBasicMaterial({ color: 0x9fe6ff, transparent: true, opacity: 0.022, blending: T.AdditiveBlending, depthWrite: false, depthTest: false });
+  const dustMatB = new T.MeshBasicMaterial({ color: 0x9fe6ff, transparent: true, opacity: 0.016, blending: T.AdditiveBlending, depthWrite: false, depthTest: false });
+  const dustA = new T.Mesh(new T.PlaneGeometry(1500, 380), dustMatA);
+  const dustB = new T.Mesh(new T.PlaneGeometry(1300, 340), dustMatB);
+  dustA.position.set(0, 0, -400); dustA.renderOrder = -6;
+  dustB.position.set(0, 0, -300); dustB.renderOrder = -5;
+  scene.add(dustA); scene.add(dustB);
+  new T.TextureLoader().load('assets/dust.webp', (tex) => {
+    tex.colorSpace = T.SRGBColorSpace;
+    tex.wrapS = tex.wrapT = T.RepeatWrapping;
+    tex.repeat.set(1, 1.6);
+    const texB = tex.clone(); // 速度不同 → 各自滚动 offset
+    texB.needsUpdate = true;
+    texB.repeat.set(1, 1.4);
+    dustMatA.map = tex; dustMatB.map = texB;
+    dustMatA.needsUpdate = true; dustMatB.needsUpdate = true;
+  }, undefined, () => { });
 
   // ---------- 远景星点 ----------
   const STAR_N = 900;
@@ -136,9 +203,10 @@ const gl3 = (() => {
   }
   const cloudTex = cloudTexture();
   const CLOUDS = [
+    // 只保留 2 团做行星后方的体积（keep），其余降透明度（避免与行星/弹幕抢对比）
     { x: -760, y: 420, z: -900, r: 1150, c: 0x2a6fa8, a: 0.14, sx: 0.05 },
-    { x: 620, y: -380, z: -1050, r: 1300, c: 0x1d3f78, a: 0.16, sx: -0.04 },
-    { x: 90, y: 760, z: -1250, r: 950, c: 0x2b5c8f, a: 0.10, sx: 0.03 },
+    { x: 620, y: -380, z: -1050, r: 1300, c: 0x1d3f78, a: 0.16, sx: -0.04, keep: true },
+    { x: 90, y: 760, z: -1250, r: 950, c: 0x2b5c8f, a: 0.10, sx: 0.03, keep: true },
     { x: -1050, y: -700, z: -1150, r: 1250, c: 0x16305c, a: 0.13, sx: 0.02 },
     { x: 880, y: 260, z: -760, r: 820, c: 0x3a6f9c, a: 0.09, sx: -0.06 },
     { x: -380, y: -820, z: -820, r: 1450, c: 0xffcf8f, a: 0.13, sx: 0.02 },
@@ -147,7 +215,7 @@ const gl3 = (() => {
   const cloudMeshes = CLOUDS.map(c => {
     const m = new T.Mesh(
       new T.PlaneGeometry(c.r, c.r * 0.78),
-      new T.MeshBasicMaterial({ map: cloudTex, color: c.c, transparent: true, opacity: Math.min(0.4, c.a * 1.7), blending: T.AdditiveBlending, depthWrite: false, depthTest: false })
+      new T.MeshBasicMaterial({ map: cloudTex, color: c.c, transparent: true, opacity: Math.min(0.4, c.a * 1.7) * (c.keep ? 1 : 0.42), blending: T.AdditiveBlending, depthWrite: false, depthTest: false })
     );
     m.position.set(c.x, c.y, c.z);
     m.renderOrder = -10;
@@ -200,15 +268,15 @@ const gl3 = (() => {
   function makeShip(key, colorTex, heightTex) {
     const cfg = SHIP[key];
     const geo = buildRelief(colorTex.image, heightTex.image, cfg.depth, cfg.segs);
-    // metalness 拉高又没有环境贴图时，金属材质几乎没有漫反射，敌机在深空里会黑成看不见；
-    // 这里改成低金属度 + emissiveMap 自发光，让立绘颜色稳定读得出来，高光仍由灯光给
+    // M3：程序化 env（PMREM）→ scene.environment 后，金属有反射可用，可以把 metalness 拉高到 0.42 /
+    // roughness 0.32 拿到金属高光；emissiveMap 留 0.5 保证深空里立绘颜色仍可读。
     const mat = new T.MeshStandardMaterial({
       map: colorTex, transparent: true, alphaTest: 0.35,
-      roughness: 0.55, metalness: 0.18,
+      roughness: 0.32, metalness: 0.42,
       emissiveMap: colorTex, emissive: 0xffffff, emissiveIntensity: key === 'player' ? 0.36 : 0.62,
       side: T.DoubleSide
     });
-    defs[key] = { geo, mat, verts: geo.attributes.position.count };
+    defs[key] = { geo, mat, verts: geo.attributes.position.count, baseEm: mat.emissiveIntensity };
     pools[key] = [];
     used[key] = 0;
   }
@@ -217,14 +285,15 @@ const gl3 = (() => {
   const toGL = (x, y) => [x - W2D / 2, H2D / 2 - y];
 
   // 每帧按调用顺序取（或新建）池里的第 N 个网格；hideShips 统一归还
-  function placeShip(key, x, y, size, tilt, zOff) {
+  // 每个池实例克隆一份材质（共享几何），这样受击闪烁可以单独调该实例的 emissiveIntensity
+  function placeShip(key, x, y, size, tilt, zOff, flash) {
     const def = defs[key];
     if (!def) return;
     const pool = pools[key];
     const i = used[key]++;
     let mesh = pool[i];
     if (!mesh) {
-      mesh = new T.Mesh(def.geo, def.mat);
+      mesh = new T.Mesh(def.geo, def.mat.clone());
       mesh.frustumCulled = false;
       mesh.visible = false;
       scene.add(mesh);
@@ -235,6 +304,9 @@ const gl3 = (() => {
     mesh.rotation.set(0, 0, tilt);
     mesh.scale.set(size, size, size);
     mesh.visible = true;
+    // M3：受击 e.flash>0 时 emissiveIntensity 临时 ×2.2（约 70ms）
+    const f = Math.min(1, (flash || 0) / 0.07);
+    mesh.material.emissiveIntensity = def.baseEm * (1 + 1.2 * f);
   }
   function hideShips() {
     for (const k in pools) {
@@ -252,11 +324,23 @@ const gl3 = (() => {
   quad.frustumCulled = false;
   quadScene.add(quad);
 
+  // M2 光效统一：2D 画布（960×1520）降采样后作为 bloom 的额外亮部输入。
+  // 只进 bright-pass（不叠到最终画面），所以 2D 实体仍由浏览器合成，不会重影/位移。
+  const tex2d = new T.Texture();
+  tex2d.colorSpace = T.SRGBColorSpace;
+  tex2d.minFilter = T.LinearFilter;
+  tex2d.magFilter = T.LinearFilter;
+  tex2d.generateMipmaps = false;
+  let src2d = null;       // 主 2D canvas（由主程序 set2D 传入）
+  let down2d = null;      // 1/4 降采样中转画布（亮度输入，尺寸越小每帧上传越便宜）
+  let down2dCtx = null;
+  let tex2dW = 0, tex2dH = 0;
   const brightMat = new T.ShaderMaterial({
-    uniforms: { tSrc: { value: null }, uTh: { value: 0.90 }, uTexel: { value: new T.Vector2(1 / 480, 1 / 760) } },
+    // uTh2 0.80 → 0.90：与 GL 亮部阈值对齐，2D 里 80% 亮度的普通精灵/弹幕不再整体泛光
+    uniforms: { tSrc: { value: null }, t2D: { value: null }, uTh: { value: 0.90 }, uTh2: { value: 0.90 }, uTexel: { value: new T.Vector2(1 / 480, 1 / 760) } },
     vertexShader: Q_VS,
     fragmentShader: [
-      'uniform sampler2D tSrc;uniform float uTh;uniform vec2 uTexel;varying vec2 vUv;',
+      'uniform sampler2D tSrc;uniform sampler2D t2D;uniform float uTh;uniform float uTh2;uniform vec2 uTexel;varying vec2 vUv;',
       'float luma(vec3 c){return dot(c,vec3(0.2126,0.7152,0.0722));}',
       'void main(){',
       ' vec3 c=vec3(0.0);',
@@ -264,7 +348,13 @@ const gl3 = (() => {
       ' c/=9.0;',
       ' float l=luma(c);',
       ' float k=max(0.0,l-uTh)/max(l,1e-4);',
-      ' gl_FragColor=vec4(c*k,1.0);',
+      ' vec3 b=c*k;',
+      ' // 2D 层：亮度高于 uTh2(0.80) 的部分同样进 bloom；2D 画布透明（只有精灵/弹幕/UI），按 alpha 加权',
+      ' vec4 d=texture2D(t2D,vUv);',
+      ' float l2=luma(d.rgb);',
+      ' float k2=max(0.0,l2-uTh2)/max(l2,1e-4);',
+      ' b+=d.rgb*k2*d.a;',
+      ' gl_FragColor=vec4(b,1.0);',
       '}'
     ].join('\n'),
     depthTest: false, depthWrite: false
@@ -328,13 +418,34 @@ const gl3 = (() => {
     renderer.render(quadScene, quadCam);
   }
 
+  // M2：把主 2D 画布降到 1/4 后上传为纹理（texSubImage2D 语义由 three 的 needsUpdate 完成）
+  function upload2D() {
+    if (!src2d || !src2d.width) return;
+    const w = Math.max(1, src2d.width >> 2), h = Math.max(1, src2d.height >> 2);
+    if (!down2d) {
+      down2d = document.createElement('canvas');
+      down2dCtx = down2d.getContext('2d', { willReadFrequently: false });
+    }
+    if (down2d.width !== w || down2d.height !== h) { down2d.width = w; down2d.height = h; }
+    // 先清空再绘制：clearRect 之后 canvas 是全透明，drawImage 保留 alpha，着色器里按 alpha 加权
+    down2dCtx.clearRect(0, 0, w, h);
+    down2dCtx.drawImage(src2d, 0, 0, w, h);
+    if (tex2d.image !== down2d || tex2dW !== w || tex2dH !== h) {
+      // 只在尺寸变化时重建纹理，避免每帧 texImage2D 重新分配显存
+      tex2d.image = down2d;
+      tex2dW = w; tex2dH = h;
+      tex2d.needsUpdate = true;
+    }
+  }
   function postRender() {
+    upload2D();
     renderer.setRenderTarget(rtScene);
     renderer.clear();
     renderer.render(scene, camera);
     lastCalls = renderer.info.render.calls;
     lastTris = renderer.info.render.triangles;
     brightMat.uniforms.tSrc.value = rtScene.texture;
+    brightMat.uniforms.t2D.value = tex2d;
     drawQuad(brightMat, rtBright);
     blurMat.uniforms.tSrc.value = rtBright.texture;
     blurMat.uniforms.uDir.value.set(1 / rtBlurA.width, 0);
@@ -400,6 +511,18 @@ const gl3 = (() => {
       o.m.position.y = o.cfg.y + Math.cos(t * o.cfg.sx * 0.7) * 60;
       o.m.rotation.z = t * o.cfg.sx * 0.25;
     }
+    // M1：行星视差（大主体 2–3 倍于相机：x ±26 / y ±16），偏右上
+    if (planet.visible) {
+      planet.position.x = 100 + Math.sin(t * 0.22) * 26;
+      planet.position.y = 315 + Math.cos(t * 0.17) * 16;
+    }
+    // M1：尘埃两层向下漂移（纹理 offset 滚动，无缝），视差 ±40
+    if (dustMatA.map) dustMatA.map.offset.y = (t * 6.5 / 380) % 1;
+    if (dustMatB.map) dustMatB.map.offset.y = (t * 9.5 / 340) % 1;
+    dustA.position.x = Math.sin(t * 0.22) * 40;
+    dustA.position.y = 0;
+    dustB.position.x = Math.cos(t * 0.19) * 40;
+    dustB.position.y = 0;
     camera.position.x = Math.sin(t * 0.22) * 11;
     camera.position.y = Math.cos(t * 0.17) * 7;
     camera.lookAt(0, 0, 0);
@@ -444,12 +567,13 @@ const gl3 = (() => {
     renderer, scene, camera, render, resize, loadAll, placeShip, hideShips, ships,
     get ready() { return shipAssetsReady; }, toGL, SHIP,
     setPost(v) { postEnabled = !!v; },
+    set2D(cv) { src2d = cv || null; },
     setBloom(strength, threshold) {
       if (typeof strength === 'number') finalMat.uniforms.uStrength.value = strength;
       if (typeof threshold === 'number') brightMat.uniforms.uTh.value = threshold;
     },
     stats() {
-      return { calls: lastCalls, tris: lastTris, post: postEnabled, degraded };
+      return { calls: lastCalls, tris: lastTris, post: postEnabled, degraded, twod: !!(tex2d && tex2d.image), env: !!scene.environment };
     }
   };
 })();

@@ -7,18 +7,18 @@
 
 战斗画面由两层叠成，互不干扰：
 
-1. **WebGL 层**（底层，`<canvas id="gl">`）：Three.js r169 内联在同一个 HTML 里，无需联网、无 CDN、无构建步骤。背景是「程序化星云球 + 手绘星云叠加（Additive）」两层合成，再加 900 颗星点、7 团漂移云团、34 条残骸光带，相机有缓慢视差。
+1. **WebGL 层**（底层，`<canvas id="gl">`）：Three.js r169 内联在同一个 HTML 里，无需联网、无 CDN、无构建步骤。背景是「程序化星云球 + 手绘星云叠加（Additive）」两层合成，再加 900 颗星点、7 团漂移云团、34 条残骸光带，相机有缓慢视差。M1 起新增**行星大主体**（z≈-1500，1500×1500，偏右上，视差 x ±26 / y ±16）与**两层尘埃**（z≈-400/-300，向下 6.5/9.5 u/s 纹理滚动，视差 ±40）；7 团云团只保留 2 团做行星后方体积，其余透明度降到 42%。
 2. **Canvas 2D 层**（上层，原 `<canvas>`）：弹幕、敌弹、粒子、HUD、文字全部保持原样，因此命中判定、擦弹、连段等逻辑没有任何改动。
 
-飞船不再是贴图，而是**浮雕网格**：把立绘的 alpha 通道转成距离场高度图，再用 `BufferGeometry` 逐顶点位移生成带厚度的网格，配 `MeshStandardMaterial`（暖金主光 + 冰蓝轮廓光）获得真实的明暗与边缘高光。材质用低金属度（0.18）+ `emissiveMap` 自发光：没有环境贴图时高金属度几乎没有漫反射，敌机会黑成看不见；自发光保证立绘颜色在任何亮度下都读得出来。同类型敌机可能同屏多架，所以网格按 key 走对象池（`defs` 存几何与材质，`pools` 存实例）：`placeShip` 每帧按调用顺序取池中第 N 个实例，`hideShips` 统一归还。
+飞船不再是贴图，而是**浮雕网格**：把立绘的 alpha 通道转成距离场高度图，再用 `BufferGeometry` 逐顶点位移生成带厚度的网格，配 `MeshStandardMaterial`（暖金主光 + 冰蓝轮廓光）获得真实的明暗与边缘高光。M3 起用 64×32 程序化渐变贴图 → PMREM → `scene.environment`，金属度 0.42 / 粗糙度 0.32 拿到金属高光；PMREM 不可用时静默退回无环境贴图。`emissiveMap` 保留自发光，保证立绘颜色在深空里读得出来；受击 `e.flash` 时该实例 `emissiveIntensity` 最高 ×2.2（约 70ms，材质按池实例克隆，不影响同型其他敌机）。同类型敌机可能同屏多架，所以网格按 key 走对象池（`defs` 存几何与材质，`pools` 存实例）：`placeShip` 每帧按调用顺序取池中第 N 个实例，`hideShips` 统一归还。
 
-**后处理**：不依赖 three 的 EffectComposer / UnrealBloomPass。自建四级 bloom——亮部提取（3×3 亮度采样 + 阈值）、水平/垂直两次分离高斯（5 点权重，1/4 分辨率）、最后叠加到场景。最终 pass 统一做 ACES 色调映射与 sRGB 编码，因此「直出」与「走后处理」两条路径的色彩管线一致，不会出现发灰或整体提亮。
+**后处理**：不依赖 three 的 EffectComposer / UnrealBloomPass。自建四级 bloom——亮部提取（3×3 亮度采样 + 阈值 0.90）、水平/垂直两次分离高斯（5 点权重，1/4 分辨率）、最后叠加到场景。M2 起 2D 画布（960×1520）每帧降到 1/4 后上传为纹理，作为 bright-pass 的第二路输入（阈值 0.90，按 alpha 加权，透明区不进亮部）：只进 bloom、不重复叠加实体，所以 2D 实体仍由浏览器合成、不会重影；纹理只在尺寸变化时重建。最终 pass 统一做 ACES 色调映射与 sRGB 编码，因此「直出」与「走后处理」两条路径的色彩管线一致，不会出现发灰或整体提亮。
 
 **帧率自保护**：连续 90 帧超过 26ms，先关闭 bloom；仍然不达标再把像素比降到 1。
 
 **降级策略**：Three.js 未加载、WebGL 初始化失败、或高度图解码失败时，`glx` 为空、`gl3.ready` 为 false，游戏自动退回原来的纯 2D 绘制路径，不影响可玩性。
 
-**维护**：GL 层源码在 `_review/gl-layer.js`，改完执行 `node _review/inject-gl.cjs` 回填到 `starfall-rogue.html`（该脚本会把 4 张高度图以 data URI 内联，保证 HTML 自包含）；高度图用 `node _review/make-height.cjs` 从立绘重新生成；首页背景内联、立绘显隐等自包含处理在 `_review/patch-selfcontained.cjs`（幂等，可重复执行）。
+**维护**：GL 层源码在 `_review/gl-layer.js`，改完执行 `node _review/inject-gl.cjs` 回填到 `starfall-rogue.html`（该脚本会把 4 张高度图与行星/尘埃贴图以 data URI 内联，保证 HTML 自包含）；高度图用 `node _review/make-height.cjs` 从立绘重新生成；首页背景内联、立绘显隐等自包含处理在 `_review/patch-selfcontained.cjs`（幂等，可重复执行）。美术验收脚本：`node _review/shot.cjs <名> battle` 截战斗画面，`node _review/lum.cjs <png>` 统计亮度分层，`node _review/contrast.cjs <png>` 算危险色对比（A6），`node _review/probe-ui-density.cjs` 量机库密度（M5）。
 
 | 资源 | 用途 | 体积 |
 |---|---|---|
@@ -26,9 +26,11 @@
 | `assets/flagship-height.png` | 旗舰高度图 | 7.7 KB |
 | `assets/elite-height.png` | 精英舰高度图 | 7.3 KB |
 | `assets/interceptor-height.png` | 杂兵高度图 | 5.8 KB |
+| `assets/planet.webp` | 行星大主体（M1，1024²，图像模型生成后 ffmpeg 压） | 19.7 KB |
+| `assets/dust.webp` | 两层尘埃（M1，1024×256 alpha 渐变+噪点） | 23.3 KB |
 
-这 4 张 PNG 只是**源文件**：`inject-gl.cjs` 回填时把它们以 data URI 写进 HTML，运行时不会再发任何 `assets/` 请求（线上目录只有 `index.html`）。`assets/hero-pilot0..5.webp` 是早期首页立绘方案留下的素材，当前 HTML 未引用。
-实测（Edge headless，390×844、DPR 2）：机库 88 fps、战斗 89 fps、20 敌机 + 28 弹幕压测 89.8 fps，p95 帧时间 11.2 ms，首屏 ready 约 1.2 s。战斗画面 draw call 22、三角面 14.2 万（压测 54 call / 34.3 万）；敌机网格细分 56–96 段（`SHIP[*].segs`），玩家机保留 150 段。战斗背景亮度 lum 41（纯 2D 兜底路径为 23）。
+这 6 张图只是**源文件**：`inject-gl.cjs` 回填时把它们以 data URI 写进 HTML，运行时不会再发任何 `assets/` 请求（线上目录只有 `index.html`）。`assets/hero-pilot0..5.webp` 是早期首页立绘方案留下的素材，当前 HTML 未引用。
+实测（Edge headless）：机库 88 fps、战斗 89 fps、20 敌机 + 28 弹幕压测 89.8 fps，p95 帧时间 11.2 ms，首屏 ready 约 1.2 s（以上为美术升级前基线，升级后未复测 p95）。战斗画面 draw call 22→25（+行星/两层尘埃）、三角面 14.2 万（`shot.cjs` 实测 142,080）；敌机网格细分 56–96 段（`SHIP[*].segs`），玩家机保留 150 段。战斗背景亮度 lum 41→45.8（σ 36.9→37.9），弹幕区平均 41.1、行星占屏 25.7%（`lum.cjs` / 同机位 480×760 对照）；危险色对弹幕区中位背景对比 4.94、饱和 0.70（`contrast.cjs`）；机库最小字号 8.6→12.9px、元素 29（`probe-ui-density.cjs`）；纯 2D 兜底路径仍为 23。
 
 ## 选择航线
 

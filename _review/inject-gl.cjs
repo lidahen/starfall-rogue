@@ -13,6 +13,11 @@ if (a < 0 || b < 0) throw Error('gl-layer span missing');
 
 let src = fs.readFileSync(layer, 'utf8');
 const HEIGHTS = ['player', 'flagship', 'elite', 'interceptor'];
+// M1：行星大主体与尘埃层（webp，data URI 内联进 gl-layer，避免 2D 兜底 art 计数变化）
+const SPRITES = [
+  ['assets/planet.webp', 'data:image/webp;base64,'],
+  ['assets/dust.webp', 'data:image/webp;base64,']
+];
 let inlined = 0;
 for (const k of HEIGHTS) {
   const rel = `'assets/${k}-height.png'`;
@@ -21,8 +26,17 @@ for (const k of HEIGHTS) {
   src = src.split(rel).join(`'data:image/png;base64,${png.toString('base64')}'`);
   inlined++;
 }
+let sprites = 0;
+for (const [rel, prefix] of SPRITES) {
+  const needle = `'${rel}'`;
+  const cnt = src.split(needle).length - 1;
+  if (cnt === 0) continue; // 该图未在 gl-layer 中使用就跳过
+  const buf = fs.readFileSync(ROOT + rel);
+  src = src.split(needle).join(`'${prefix}${buf.toString('base64')}'`);
+  sprites += cnt;
+}
 s = s.slice(0, a) + '<script>/* gl-layer */' + src + s.slice(b);
 fs.writeFileSync(file, s, 'utf8');
 const external = [...new Set(s.match(/assets\/[A-Za-z0-9_.-]+/g) || [])];
-console.log('injected gl-layer | heights inlined', inlined, '| bytes', before, '->', s.length);
+console.log('injected gl-layer | heights inlined', inlined, '| sprites inlined', sprites, '| bytes', before, '->', s.length);
 console.log('external refs in html:', external.length ? external.join(', ') : '(none)');
