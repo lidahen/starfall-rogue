@@ -60,8 +60,9 @@ const intro = mk('intro', introDur,
   `drawtext=fontfile='${sansFont}':text='无 尽 航 线':fontsize=64:fontcolor=0xffd9a0:x=(w-text_w)/2:y=1010:alpha='if(lt(t,0.25),0,min(1,(t-0.25)/0.25))'`);
 const outro = mk('outro', outroDur,
   `drawtext=fontfile='${titleFont}':text='星际大战':fontsize=150:fontcolor=0xfff6e4:shadowcolor=0x2f6ea8:shadowy=10:x=(w-text_w)/2:y=700,` +
-  `drawtext=fontfile='${sansFont}':text='抖音搜索「星际大战 无尽航线」':fontsize=62:fontcolor=0xffd9a0:x=(w-text_w)/2:y=930,` +
-  `drawtext=fontfile='${sansFont}':text='弹幕肉鸽 · 五轮远征 · 六位机娘搭档':fontsize=40:fontcolor=0x9fe6ff:x=(w-text_w)/2:y=1040`);
+  `drawtext=fontfile='${sansFont}':text='浏览器打开 game.mengyao.icu/xingji':fontsize=54:fontcolor=0xffd9a0:x=(w-text_w)/2:y=920,` +
+  `drawtext=fontfile='${sansFont}':text='（手机自带浏览器输入即可玩）':fontsize=36:fontcolor=0x9fe6ff:x=(w-text_w)/2:y=1000,` +
+  `drawtext=fontfile='${sansFont}':text='弹幕肉鸽 · 五轮远征 · 六位机娘搭档':fontsize=38:fontcolor=0x9fe6ff:x=(w-text_w)/2:y=1060`);
 // 拼接 + 每段字幕（底部金色描边字，避开抖音底部 UI 与右侧按钮）
 const list = [intro, ...segFiles, outro];
 const inputs = list.flatMap(f => ['-i', f]);
